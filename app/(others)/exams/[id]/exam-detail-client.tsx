@@ -135,7 +135,7 @@ export default function ExamDetailPage() {
     }
 
     // Show error if questions failed to load
-    if (isAuthenticated && questionsError && !exam.hasUserAttempted) {
+    if (isAuthenticated && questionsError) {
         return (
             <Container maxWidth="md" sx={{ py: 4 }}>
                 <Alert severity="error" sx={{ mb: 2 }}>
@@ -296,8 +296,35 @@ export default function ExamDetailPage() {
         return question.choices.find((c) => c.isCorrect);
     };
 
-    // Show review screen after exam completion
-    if (showReview && examScore && questions) {
+    const savedAnswers: Record<number, number> = {};
+    if (exam.hasUserAttempted && questions) {
+        questions.forEach((question) => {
+            if (question.userAnswer) {
+                savedAnswers[question.id] = question.userAnswer;
+            }
+        });
+    }
+    const reviewAnswers = showReview ? selectedAnswers : savedAnswers;
+    const reviewScore = showReview
+        ? examScore
+        : questions
+            ? questions.reduce(
+                (score, question) => {
+                    const userAnswerId = reviewAnswers[question.id];
+                    const userChoice = userAnswerId
+                        ? question.choices.find((choice) => choice.id === userAnswerId)
+                        : undefined;
+                    return {
+                        correct: score.correct + (userChoice?.isCorrect ? 1 : 0),
+                        total: score.total + 1,
+                    };
+                },
+                { correct: 0, total: 0 }
+            )
+            : null;
+
+    // Same review after submit and when View Result is opened later.
+    if ((showReview || exam.hasUserAttempted) && reviewScore && questions) {
         return (
             <Box
                 sx={{
@@ -323,10 +350,12 @@ export default function ExamDetailPage() {
                             Exam Completed!
                         </Typography>
                         <Typography variant="h4" sx={{ fontWeight: 600, mb: 1 }}>
-                            Your Score: {examScore.correct} / {examScore.total}
+                            Your Score: {reviewScore.correct} / {reviewScore.total}
                         </Typography>
                         <Typography variant="h6" sx={{ opacity: 0.9 }}>
-                            {((examScore.correct / examScore.total) * 100).toFixed(1)}%
+                            {reviewScore.total > 0
+                                ? ((reviewScore.correct / reviewScore.total) * 100).toFixed(1)
+                                : '0.0'}%
                         </Typography>
                     </Paper>
 
@@ -336,7 +365,7 @@ export default function ExamDetailPage() {
                     </Typography>
 
                     {questions.map((question, index) => {
-                        const userAnswerId = selectedAnswers[question.id];
+                        const userAnswerId = reviewAnswers[question.id];
                         const isCorrect = isAnswerCorrect(question, userAnswerId);
                         const correctAnswer = getCorrectAnswer(question);
                         const userAnswer = userAnswerId

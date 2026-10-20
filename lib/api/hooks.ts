@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import axiosInstance from '@/lib/config/axiosInstance';
 import type {
     ExamResponse,
@@ -21,9 +21,16 @@ import type {
 import { useAuthStore } from '@/store/authStore';
 import { APP_PACKAGE, WEB_GRADE_APPS } from '@/lib/config/app';
 
+function clearExamQueries(queryClient: QueryClient) {
+    queryClient.removeQueries({ queryKey: ['exams'] });
+    queryClient.removeQueries({ queryKey: ['exam'] });
+    queryClient.removeQueries({ queryKey: ['questions'] });
+}
+
 // Auth Hooks
 export const useLogin = () => {
     const { login } = useAuthStore();
+    const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: async (credentials: { email: string; password: string; app_package: string }) => {
@@ -31,6 +38,7 @@ export const useLogin = () => {
             return response.data;
         },
         onSuccess: (data) => {
+            clearExamQueries(queryClient);
             login(data);
         },
     });
@@ -38,6 +46,7 @@ export const useLogin = () => {
 
 export const useRegister = () => {
     const { login } = useAuthStore();
+    const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: async (userData: { email: string; password: string; first_name: string; gradeId: number; app_package: string }) => {
@@ -45,6 +54,7 @@ export const useRegister = () => {
             return response.data;
         },
         onSuccess: (data) => {
+            clearExamQueries(queryClient);
             login({ user: data, tokens: data.tokens });
         },
     });
@@ -70,8 +80,9 @@ export const useResetPassword = () => {
 
 // Exams Hooks
 export const useExams = (gradeId: number) => {
+    const userId = useAuthStore((state) => state.user?.id ?? null);
     return useQuery({
-        queryKey: ['exams', gradeId],
+        queryKey: ['exams', gradeId, userId],
         queryFn: async () => {
             const params = new URLSearchParams({
                 mode_type: 'exam_mode',
@@ -87,8 +98,9 @@ export const useExams = (gradeId: number) => {
 };
 
 export const useExam = (examId: number, gradeId?: number) => {
+    const userId = useAuthStore((state) => state.user?.id ?? null);
     return useQuery({
-        queryKey: ['exam', examId, gradeId ?? null],
+        queryKey: ['exam', examId, gradeId ?? null, userId],
         queryFn: async () => {
             const params = new URLSearchParams({
                 device: 'mobile',
@@ -194,6 +206,7 @@ export const useUpdateProfile = () => {
 
 export const useDeleteAccount = () => {
     const { logout } = useAuthStore();
+    const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: async () => {
@@ -201,6 +214,7 @@ export const useDeleteAccount = () => {
             return response.data;
         },
         onSuccess: () => {
+            clearExamQueries(queryClient);
             logout();
         },
     });
@@ -231,10 +245,13 @@ export const useNewsItem = (newsId: number) => {
 
 
 export const useQuestions = (examId: number, enabled = true) => {
+    const userId = useAuthStore((state) => state.user?.id ?? null);
     return useQuery({
-        queryKey: ['questions', examId],
+        queryKey: ['questions', examId, userId],
         queryFn: async () => {
-            const response = await axiosInstance.get<QuestionResponse[]>(`/app/questions/?exam=${examId}&device=mobile`);
+            const response = await axiosInstance.get<QuestionResponse[]>(
+                `/app/questions/?exam=${examId}&device=mobile&app_package=${encodeURIComponent(APP_PACKAGE)}`
+            );
             return response.data;
         },
         enabled: !!examId && enabled,

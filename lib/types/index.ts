@@ -46,6 +46,7 @@ export type QuestionResponse = {
     imagePath: string | null;
     explanation: string | null;
     hasUserAnswered: boolean;
+    userAnswer?: number | null;
 }
 
 

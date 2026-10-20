@@ -25,11 +25,13 @@ import {
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
 import DownloadLinks, { DownloadMenuItems } from '@/components/DownloadLinks';
 
 export default function AuthenticatedHeader() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user, logout } = useAuthStore();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [mobileMenuAnchor, setMobileMenuAnchor] = useState<null | HTMLElement>(null);
@@ -51,6 +53,9 @@ export default function AuthenticatedHeader() {
   };
 
   const handleLogout = () => {
+    queryClient.removeQueries({ queryKey: ['exams'] });
+    queryClient.removeQueries({ queryKey: ['exam'] });
+    queryClient.removeQueries({ queryKey: ['questions'] });
     logout();
     handleMenuClose();
     router.push('/');
