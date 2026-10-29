@@ -33,13 +33,16 @@ import {
     Cancel,
     EmojiEvents,
     Flag,
+    InfoOutlined,
 } from '@mui/icons-material';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useExam, useQuestions, useBulkSubmitAnswers, useSubmitExam } from '@/lib/api/hooks';
 import { QuestionResponse } from '@/lib/types';
 import Image from 'next/image';
 import LatexRenderer from '@/components/LatexRenderer';
+import QuestionNoteCard from '@/components/QuestionNoteCard';
 import { useAuthStore } from '@/store/authStore';
+import { isNoteBlockStart } from '@/lib/utils/questionNote';
 
 export default function ExamDetailPage() {
     const params = useParams();
@@ -69,6 +72,8 @@ export default function ExamDetailPage() {
 
     const [examStarted, setExamStarted] = useState(false);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+    const [showingNote, setShowingNote] = useState(false);
+    const [noteBlockStartIndex, setNoteBlockStartIndex] = useState<number | null>(null);
     const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
     const [flaggedQuestionIds, setFlaggedQuestionIds] = useState<number[]>([]);
     const [timeRemaining, setTimeRemaining] = useState<number>(0);
@@ -169,6 +174,14 @@ export default function ExamDetailPage() {
     }
 
     const currentQuestion = examStarted ? unansweredQuestions?.[currentQuestionIndex] : null;
+    const noteQuestion = examStarted && showingNote && noteBlockStartIndex != null
+        ? unansweredQuestions?.[noteBlockStartIndex]
+        : null;
+    const canMovePrevious = showingNote
+        ? noteBlockStartIndex != null && noteBlockStartIndex > 0
+        : currentQuestionIndex > 0;
+    const isLastQuestion = !showingNote
+        && currentQuestionIndex === (unansweredQuestions?.length || 0) - 1;
     const progress = examStarted ? ((currentQuestionIndex + 1) / (unansweredQuestions?.length || 0)) * 100 : 0;
     const answeredCount = Object.keys(selectedAnswers).length;
 
@@ -197,6 +210,15 @@ export default function ExamDetailPage() {
             router.push(`/signIn?${params.toString()}`);
             return;
         }
+        const list = unansweredQuestions ?? [];
+        setCurrentQuestionIndex(0);
+        if (isNoteBlockStart(list, 0)) {
+            setNoteBlockStartIndex(0);
+            setShowingNote(true);
+        } else {
+            setNoteBlockStartIndex(null);
+            setShowingNote(false);
+        }
         setExamStarted(true);
     };
 
@@ -208,16 +230,62 @@ export default function ExamDetailPage() {
         });
     };
 
+    const clearNote = () => {
+        setShowingNote(false);
+        setNoteBlockStartIndex(null);
+    };
+
     const handleNext = () => {
-        if (currentQuestionIndex < (unansweredQuestions?.length || 0) - 1) {
-            setCurrentQuestionIndex(currentQuestionIndex + 1);
+        const list = unansweredQuestions ?? [];
+        if (showingNote) {
+            if (noteBlockStartIndex != null) {
+                setCurrentQuestionIndex(noteBlockStartIndex);
+            }
+            clearNote();
+            return;
         }
+        if (currentQuestionIndex >= list.length - 1) {
+            return;
+        }
+        const nextIndex = currentQuestionIndex + 1;
+        if (isNoteBlockStart(list, nextIndex)) {
+            setNoteBlockStartIndex(nextIndex);
+            setShowingNote(true);
+            return;
+        }
+        setCurrentQuestionIndex(nextIndex);
     };
 
     const handlePrevious = () => {
-        if (currentQuestionIndex > 0) {
-            setCurrentQuestionIndex(currentQuestionIndex - 1);
+        const list = unansweredQuestions ?? [];
+        if (showingNote) {
+            if (noteBlockStartIndex != null && noteBlockStartIndex > 0) {
+                setCurrentQuestionIndex(noteBlockStartIndex - 1);
+            }
+            clearNote();
+            return;
         }
+        if (currentQuestionIndex <= 0) {
+            return;
+        }
+        if (isNoteBlockStart(list, currentQuestionIndex)) {
+            setNoteBlockStartIndex(currentQuestionIndex);
+            setShowingNote(true);
+            return;
+        }
+        setCurrentQuestionIndex(currentQuestionIndex - 1);
+    };
+
+    const goToQuestion = (index: number) => {
+        const list = unansweredQuestions ?? [];
+        if (isNoteBlockStart(list, index)) {
+            setCurrentQuestionIndex(index);
+            setNoteBlockStartIndex(index);
+            setShowingNote(true);
+            return;
+        }
+        clearNote();
+        setCurrentQuestionIndex(index);
     };
 
     const toggleFlag = () => {
@@ -677,9 +745,11 @@ export default function ExamDetailPage() {
                                 </Typography>
                                 <Stack direction="row" spacing={2}>
                                     <Chip
-                                        icon={<Assessment />}
-                                        label={`Question ${currentQuestionIndex + 1} of ${questions?.length || 0}`}
-                                        color="primary"
+                                        icon={showingNote ? <InfoOutlined /> : <Assessment />}
+                                        label={showingNote
+                                            ? 'Direction'
+                                            : `Question ${currentQuestionIndex + 1} of ${questions?.length || 0}`}
+                                        color={showingNote ? 'secondary' : 'primary'}
                                     />
                                     <Chip
                                         icon={<CheckCircle />}
@@ -704,8 +774,13 @@ export default function ExamDetailPage() {
                         />
                     </Paper>
 
-                    {/* Question Card */}
-                    {currentQuestion && (
+                    {showingNote && noteQuestion ? (
+                        <Card sx={{ mb: 3 }}>
+                            <CardContent sx={{ p: 4 }}>
+                                <QuestionNoteCard question={noteQuestion} />
+                            </CardContent>
+                        </Card>
+                    ) : currentQuestion && (
                         <Card sx={{ mb: 3 }}>
                             <CardContent sx={{ p: 4 }}>
                                 <Typography variant="h6" sx={{ fontWeight: 600, mb: 3 }}>
@@ -799,22 +874,24 @@ export default function ExamDetailPage() {
                             size="large"
                             startIcon={<ArrowBack />}
                             onClick={handlePrevious}
-                            disabled={currentQuestionIndex === 0}
+                            disabled={!canMovePrevious}
                         >
                             Previous
                         </Button>
-                        <Button
-                            variant={currentQuestion && flaggedQuestionIds.includes(currentQuestion.id) ? 'contained' : 'outlined'}
-                            size="large"
-                            color="error"
-                            startIcon={<Flag />}
-                            onClick={toggleFlag}
-                            disabled={!currentQuestion}
-                        >
-                            {currentQuestion && flaggedQuestionIds.includes(currentQuestion.id) ? 'Flagged' : 'Flag'}
-                        </Button>
+                        {!showingNote && (
+                            <Button
+                                variant={currentQuestion && flaggedQuestionIds.includes(currentQuestion.id) ? 'contained' : 'outlined'}
+                                size="large"
+                                color="error"
+                                startIcon={<Flag />}
+                                onClick={toggleFlag}
+                                disabled={!currentQuestion}
+                            >
+                                {currentQuestion && flaggedQuestionIds.includes(currentQuestion.id) ? 'Flagged' : 'Flag'}
+                            </Button>
+                        )}
                         <Box sx={{ display: 'flex', gap: 2 }}>
-                            {currentQuestionIndex === (unansweredQuestions?.length || 0) - 1 ? (
+                            {isLastQuestion ? (
                                 <Button
                                     variant="contained"
                                     size="large"
@@ -845,13 +922,15 @@ export default function ExamDetailPage() {
                             {unansweredQuestions?.map((question, index) => {
                                 const isFlagged = flaggedQuestionIds.includes(question.id);
                                 const isAnswered = Boolean(selectedAnswers[question.id]);
-                                const isCurrent = currentQuestionIndex === index;
+                                const isCurrent = showingNote
+                                    ? noteBlockStartIndex === index
+                                    : currentQuestionIndex === index;
                                 return (
                                 <Button
                                     key={question.id}
                                     variant={isCurrent || isFlagged ? 'contained' : 'outlined'}
                                     size="small"
-                                    onClick={() => setCurrentQuestionIndex(index)}
+                                    onClick={() => goToQuestion(index)}
                                     sx={{
                                         minWidth: 45,
                                         height: 45,

@@ -45,6 +45,8 @@ export type QuestionResponse = {
     choices: Choice[];
     imagePath: string | null;
     explanation: string | null;
+    instruction: string | null;
+    instructionImage: string | null;
     hasUserAnswered: boolean;
     userAnswer?: number | null;
 }
