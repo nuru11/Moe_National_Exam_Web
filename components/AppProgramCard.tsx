@@ -14,7 +14,7 @@ const APP_CARD_DETAILS: Record<string, { description: string; Icon: typeof Schoo
     'com.vector_academy.app': { description: 'University entrance', Icon: School },
     'com.freshman_tricks.app': { description: 'First-year courses', Icon: MenuBook },
     'com.remedial_tricks.app': { description: 'Remedial practice', Icon: AutoStories },
-    'com.ethio_exit_exam.app': { description: 'Exit exam prep', Icon: EmojiEvents },
+    'com.ethioexitexam.app': { description: 'Exit exam prep', Icon: EmojiEvents },
     'com.ministry_tricks.app': { description: 'Ministry exams', Icon: AccountBalance },
 };
 
