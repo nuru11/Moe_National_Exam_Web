@@ -7,6 +7,7 @@ import {
     AutoStories,
     EmojiEvents,
     AccountBalance,
+    WorkspacePremium,
     CheckCircle,
     ArrowForward,
 } from '@mui/icons-material';
@@ -16,6 +17,7 @@ const APP_CARD_DETAILS: Record<string, { description: string; Icon: typeof Schoo
     'com.remedial_tricks.app': { description: 'Remedial practice', Icon: AutoStories },
     'com.ethioexitexam.app': { description: 'Exit exam prep', Icon: EmojiEvents },
     'com.ministry_tricks.app': { description: 'Ministry exams', Icon: AccountBalance },
+    'com.ethiozemenacademy.app': { description: 'Zemen courses', Icon: WorkspacePremium },
 };
 
 export default function AppProgramCard({
